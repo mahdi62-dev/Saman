@@ -49,15 +49,121 @@ public partial class UcCashPage : XtraUserControl
 
 
     private long _RemainAmount;
+    private bool _pageChosenByEncSearch;
+    private object[] _cashInputBaseline;
 
     private DataRow _rowEncSelect;
     private string _str;
 
 
+    private TextEdit _subsidyAmount;
+    private TextEdit _balanceAmount;
+    private LabelControl _balanceTitle;
+    private LabelControl _insuranceCaption;
+    private LabelControl _insuranceName;
+
     public UcCashPage()
     {
         InitializeComponent();
+        InitSubsidyAndBalanceDisplay();
+        InitInsuranceDisplay();
     }
+
+    // نمایش اطلاعاتی بیمه پایه پذیرش در همان پنل صندوق؛ بدون دخالت در محاسبه.
+    private void InitInsuranceDisplay()
+    {
+        _insuranceCaption = new LabelControl
+        {
+            Text = "بیمه پایه", Location = new Point(130, 365),
+            Anchor = AnchorStyles.Top | AnchorStyles.Right
+        };
+        _insuranceCaption.Appearance.Assign(labelControl15.Appearance);
+        _insuranceName = new LabelControl
+        {
+            Location = new Point(25, 388), Size = new Size(158, 24),
+            Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            AutoSizeMode = LabelAutoSizeMode.None
+        };
+        _insuranceName.Appearance.Assign(lblPageDepName.Appearance);
+        _insuranceName.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Far;
+        _insuranceName.Appearance.TextOptions.Trimming = DevExpress.Utils.Trimming.EllipsisCharacter;
+        _insuranceName.Appearance.Options.UseTextOptions = true;
+        panelControl1.Controls.Add(_insuranceCaption);
+        panelControl1.Controls.Add(_insuranceName);
+    }
+
+    // دو پنل فقط‌خواندنی با همان الگوی تخفیفات؛ تأثیری در محاسبات ندارند.
+    private void InitSubsidyAndBalanceDisplay()
+    {
+        floMain.SuspendLayout();
+        try
+        {
+            // زیر ردیف تخفیفات ردیف تازه آغاز شود، نه در فضای خالی همان ردیف.
+            floMain.SetFlowBreak(panel13, true);
+            var subsidyPanel = CreateInfoPanel("از جمله یارانه ارزی", out var subsidyTitle, out _subsidyAmount);
+            var balancePanel = CreateInfoPanel("بدهکاری بیمار", out _balanceTitle, out _balanceAmount);
+            floMain.Controls.Add(subsidyPanel);
+            floMain.Controls.Add(balancePanel);
+            int rowHeight = panel13.Height + panel13.Margin.Vertical;
+            floMain.Height += rowHeight;
+            labelControl17.Top += rowHeight;
+            panelControl2.Top += rowHeight;
+            // پایین گرید و دکمه‌ها در جای قبلی می‌مانند.
+            var oldBottom = grdEncCashData.Bottom;
+            grdEncCashData.Top += rowHeight;
+            grdEncCashData.Height = Math.Max(40, oldBottom - grdEncCashData.Top);
+        }
+        finally
+        {
+            floMain.ResumeLayout(true);
+        }
+    }
+
+    private Panel CreateInfoPanel(string caption, out LabelControl title, out TextEdit value)
+    {
+        var panel = new Panel { Size = panel13.Size, Margin = panel13.Margin, Enabled = false };
+        title = new LabelControl
+        {
+            Text = caption, AutoSizeMode = LabelAutoSizeMode.None,
+            Location = labelControl14.Location, Size = labelControl14.Size,
+            Anchor = labelControl14.Anchor, Margin = labelControl14.Margin
+        };
+        title.Appearance.Assign(labelControl14.Appearance);
+        value = new TextEdit
+        {
+            Location = txtDiscountAmount.Location, Size = txtDiscountAmount.Size,
+            Anchor = txtDiscountAmount.Anchor, Margin = txtDiscountAmount.Margin,
+            EditValue = "0"
+        };
+        value.Properties.Appearance.Assign(txtDiscountAmount.Properties.Appearance);
+        value.Properties.BorderStyle = txtDiscountAmount.Properties.BorderStyle;
+        value.Properties.ReadOnly = true;
+        panel.Controls.Add(title);
+        panel.Controls.Add(value);
+        return panel;
+    }
+
+    private void LoadSubsidyInfo(int pageId)
+    {
+        _subsidyAmount.Text = "—";
+        try
+        {
+            var cmd = new SqlCommand();
+            cmd.Parameters.Add("@PageID", SqlDbType.Int).Value = pageId;
+            var query = @"SELECT ISNULL(SUM(CAST(CASE WHEN SubsidyPayStatus=2 THEN 0
+                WHEN SubsidyPayStatus=3 THEN ISNULL(SubsidyOverrideAmount,0)
+                ELSE ISNULL(SubsidyCalculatedAmount,0) END AS bigint)),0) AS Amount
+                FROM dbo.ServiceReg WHERE PageID=@PageID";
+            var data = new Data().GetDataTableByText(cSet.cnStringA, cmd, query);
+            _subsidyAmount.Text = Convert.ToInt64(data.Rows[0]["Amount"]).ToString("N0");
+        }
+        catch (Exception)
+        {
+            // مقدار نامعلوم صفر نشان داده نمی‌شود.
+            _subsidyAmount.Text = "نامشخص";
+        }
+    }
+
 
     public int _ModID { get; set; }
     public int _DepID { get; set; }
@@ -75,6 +181,7 @@ public partial class UcCashPage : XtraUserControl
         lblTitle.Text = null;
         lblTitle2.Text = null;
         lblTitleEncDate.Text = null;
+        if (_insuranceName != null) { _insuranceName.Text = ""; _insuranceName.ToolTip = ""; }
         txtCashID.Text = null;
 
         datCashDate.Text = null;
@@ -85,6 +192,9 @@ public partial class UcCashPage : XtraUserControl
         lueBank.EditValue = null;
         txtTotalAmount.Text = "0";
         txtInsuranceAmount.Text = "0";
+        _subsidyAmount.Text = "0";
+        _balanceTitle.Text = "بدهکاری بیمار";
+        _balanceAmount.Text = "0";
         txtPatientAmount.Text = "0";
         txtTotalPayAmount.Text = "0";
         txtDiscountAmount.Text = "0";
@@ -119,6 +229,7 @@ public partial class UcCashPage : XtraUserControl
     private void EncSearch(int encID)
     {
         _EncID = 0;
+        if (_insuranceName != null) { _insuranceName.Text = ""; _insuranceName.ToolTip = ""; }
         txtEncID.ErrorText = null;
         _str = null;
         lblTitle.ForeColor = Color.White;
@@ -163,6 +274,9 @@ public partial class UcCashPage : XtraUserControl
             lblTitleEncDate.Text = _dtEncCur.Rows[0]["StartDate"].ToString().Replace(' ', ' ');
             picGender.Image = Convert.ToByte(_dtEncCur.Rows[0]["Gender"]) == 1 ? Resources.male : Resources.female;
             lblPageDepName.Text = _dtEncCur.Rows[0]["DepName"].ToString();
+            var insurance = Convert.ToString(_dtEncCur.Rows[0]["InsuranceName"]);
+            _insuranceName.Text = string.IsNullOrWhiteSpace(insurance) ? "نامشخص" : insurance;
+            _insuranceName.ToolTip = _insuranceName.Text;
         }
         else
         {
@@ -197,6 +311,7 @@ public partial class UcCashPage : XtraUserControl
             var InsuranceAmount = Convert.ToInt64(_dtPage.Rows[0]["InsuranceAmount"]);
             txtInsuranceAmount.Text = InsuranceAmount.ToString("n0");
 
+
             var PatientAmount = Convert.ToInt64(_dtPage.Rows[0]["PatientAmount"]);
             txtPatientAmount.Text = PatientAmount.ToString("n0");
 
@@ -207,7 +322,11 @@ public partial class UcCashPage : XtraUserControl
             txtDiscountAmount.Text = DiscountAmount.ToString("n0");
 
             var RemainAmount = Convert.ToInt64(_dtPage.Rows[0]["RemainAmount"]);
-            txtPayAmount.EditValue = RemainAmount.ToString();
+            _balanceTitle.Text = RemainAmount < 0 ? "بستانکاری بیمار" : "بدهکاری بیمار";
+            _balanceAmount.Text = Math.Abs(RemainAmount).ToString("N0");
+            LoadSubsidyInfo(Convert.ToInt32(_dtPage.Rows[0]["PageID"]));
+            // مبلغ منفی هرگز خودکار به فیلد دریافت منتقل نشود؛ استرداد جداگانه است.
+            txtPayAmount.EditValue = Math.Max(0L, RemainAmount).ToString();
         }
         else
         {
@@ -260,25 +379,200 @@ public partial class UcCashPage : XtraUserControl
     {
     }
 
+    // اطلاعات قبض ثبت‌شده در پایگاه حذف نمی‌شود؛ این بررسی فقط ورودی ذخیره‌نشده صفحه است.
+    private object[] CashInputValues()
+    {
+        return new object[] { txtPayAmount.Text, luePayGroup.EditValue, luePayType.EditValue,
+            lueBank.EditValue, txtNote.Text, datCashDate.Text, timCashTime.Text };
+    }
+
+    private void CaptureCashInputBaseline()
+    {
+        _cashInputBaseline = CashInputValues();
+    }
+
+    private bool HasUnsavedCashInput()
+    {
+        if (_cashInputBaseline == null) return true; // در وضعیت نامعلوم محافظه‌کارانه هشدار بده.
+        var current = CashInputValues();
+        for (int i = 0; i < current.Length; i++)
+            if (!object.Equals(current[i] ?? DBNull.Value, _cashInputBaseline[i] ?? DBNull.Value)) return true;
+        return false;
+    }
+
+    // شماره این کادر EncID است؛ با آن برگه‌های همان پذیرش جست‌وجو می‌شوند.
     private void txtEncID_KeyPress(object sender, KeyPressEventArgs e)
     {
-        if (e.KeyChar == 13 && !string.IsNullOrEmpty(txtEncID.Text))
+        if (e.KeyChar != (char)13) return;
+        e.Handled = true;
+        int encId;
+        if (!int.TryParse(txtEncID.Text.Trim(), out encId) || encId <= 0)
         {
-            EncCashNew();
-
-            if (_EncID == 0) return;
-
-            var dtCashTotal = bllCash.GetCashTotal(_EncID);
-            var TotalPayAmount = Convert.ToInt64(dtCashTotal.Rows[0]["TotalPayAmount"]);
-
-            _RemainAmount = Convert.ToInt64(dtCashTotal.Rows[0]["RemainAmount"]);
-
-            if (_EncStatus < 3)
+            XtraMessageBox.Show("کد پذیرش معتبر وارد کنید.", "انتخاب برگه");
+            return;
+        }
+        try
+        {
+            var enc = new EncList().EncSearch(encId, true);
+            if (enc == null || enc.Rows.Count != 1 || Convert.ToInt32(enc.Rows[0]["EncID"]) != encId)
             {
+                XtraMessageBox.Show("پذیرش پیدا نشد یا اطلاعات آن قابل تشخیص نیست.", "انتخاب برگه");
+                return;
             }
+            if (Convert.ToInt32(enc.Rows[0]["EncType"]) != 0)
+            {
+                XtraMessageBox.Show("این پذیرش سرپایی نیست.", "انتخاب برگه");
+                return;
+            }
+            var cmd = new SqlCommand();
+            cmd.Parameters.Add("@EncID", SqlDbType.Int).Value = encId;
+            var pages = new Data().GetDataTableByText(cSet.cnStringA, cmd, @"
+                SELECT p.PageID, p.DepID, d.Name AS DepName, p.PageCode, p.Date,
+                       p.PatientAmount, p.PayAmount, p.RemainAmount
+                FROM dbo.vPage p LEFT JOIN dbo.Dep d ON d.DepID=p.DepID
+                WHERE p.EncID=@EncID ORDER BY p.Date DESC, p.PageID DESC");
+            if (pages == null || pages.Rows.Count == 0)
+            {
+                XtraMessageBox.Show("برای این پذیرش برگه‌ای در صندوق یافت نشد.", "انتخاب برگه");
+                return;
+            }
+            int selectedPage;
+            if (pages.Rows.Count == 1) selectedPage = Convert.ToInt32(pages.Rows[0]["PageID"]);
+            else
+            {
+                string name = Convert.ToString(enc.Rows[0]["FirstName"]) + " " + Convert.ToString(enc.Rows[0]["LastName"]);
+                selectedPage = SelectCashPage(pages, name, encId);
+                if (selectedPage == 0) return;
+            }
+            if (_PageID == selectedPage && _EncID == encId && _dtPage != null && _dtPage.Rows.Count == 1)
+                return; // برگه جاری دوباره بارگذاری و قبض در حال ورود پاک نشود.
+            if (_PageID > 0 && HasUnsavedCashInput() &&
+                XtraMessageBox.Show("اطلاعات قبض در این صفحه تغییر کرده ولی ذخیره نشده است. با تغییر برگه، این ورودی‌ها از بین می‌روند؛ قبض‌های ذخیره‌شده تغییری نمی‌کنند. ادامه می‌دهید؟",
+                    "تغییر برگه", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                    MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+
+            // پیش از تغییر صفحه، برگه از همان مسیر صندوق مجدداً خوانده و تطبیق داده می‌شود.
+            var page = _bllPage.PageCashLoad(selectedPage, 0, 0);
+            if (page == null || page.Rows.Count != 1 || Convert.ToInt32(page.Rows[0]["PageID"]) != selectedPage ||
+                Convert.ToInt32(page.Rows[0]["EncID"]) != encId)
+                throw new InvalidOperationException("برگه پیدا نشد یا با پذیرش انتخاب‌شده مطابقت ندارد.");
+            try
+            {
+                FormNull();
+                txtNote.Text = null;
+                _PageID = selectedPage;
+                _CashID = 0;
+                _dtPage = page;
+                txtPageDepID.Text = Convert.ToString(page.Rows[0]["DepID"]);
+                PageDataLoad();
+                EncSearch(encId);
+                if (_EncID != encId) throw new InvalidOperationException("اطلاعات پذیرش بارگذاری نشد.");
+                var chosen = pages.Select("PageID=" + selectedPage);
+                if (chosen.Length == 1) lblPageDepName.Text = Convert.ToString(chosen[0]["DepName"]);
+                _EncCashDataList = bllCash.GetCashDataPage(_EncID, _PageID);
+                grdEncCashData.DataSource = _EncCashDataList;
+                _pageChosenByEncSearch = true;
+                btnCashSave.Enabled = _EncStatus < 4;
+                CheckReadOnly();
+                CaptureCashInputBaseline();
+            }
+            catch
+            {
+                FormNull();
+                _PageID = 0;
+                _dtPage = null;
+                btnCashSave.Enabled = false;
+                throw;
+            }
+        }
+        catch (Exception ex)
+        {
+            XtraMessageBox.Show("انتخاب برگه انجام نشد: " + ex.Message, "خطا", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
+    private int SelectCashPage(DataTable pages, string patientName, int encId)
+    {
+        using (var dialog = new System.Windows.Forms.Form())
+        using (var grid = new DataGridView())
+        {
+            dialog.Text = "انتخاب برگه پذیرش " + PersianDigits(encId.ToString()) + " - " + patientName;
+            dialog.Font = new Font("IRANSansFaNum", 9F);
+            dialog.StartPosition = FormStartPosition.CenterParent;
+            dialog.Size = new Size(850, 450);
+            dialog.RightToLeft = RightToLeft.Yes;
+            dialog.RightToLeftLayout = true;
+            grid.Dock = DockStyle.Fill;
+            grid.ReadOnly = true;
+            grid.AllowUserToAddRows = false;
+            grid.AllowUserToDeleteRows = false;
+            grid.MultiSelect = false;
+            grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            grid.AutoGenerateColumns = false;
+            grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            grid.DataSource = pages;
+            grid.Font = dialog.Font;
+            grid.DefaultCellStyle.Font = dialog.Font;
+            grid.ColumnHeadersDefaultCellStyle.Font = new Font(dialog.Font, FontStyle.Bold);
+            grid.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            grid.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            grid.RowTemplate.Height = 32;
+            grid.ColumnHeadersHeight = 36;
+            grid.CellFormatting += CashPageCellFormatting;
+            AddCashPageColumn(grid, "DepID", "کد بخش");
+            AddCashPageColumn(grid, "DepName", "نام بخش");
+            AddCashPageColumn(grid, "PageCode", "کد برگه");
+            AddCashPageColumn(grid, "Date", "تاریخ برگه");
+            AddCashPageColumn(grid, "PatientAmount", "سهم بیمار");
+            AddCashPageColumn(grid, "PayAmount", "پرداخت‌شده");
+            AddCashPageColumn(grid, "RemainAmount", "مانده");
+            var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 45, FlowDirection = FlowDirection.RightToLeft };
+            var ok = new Button { Text = "انتخاب برگه", Width = 110, DialogResult = DialogResult.OK };
+            var cancel = new Button { Text = "انصراف", Width = 90, DialogResult = DialogResult.Cancel };
+            footer.Controls.Add(ok); footer.Controls.Add(cancel);
+            dialog.Controls.Add(grid); dialog.Controls.Add(footer);
+            dialog.AcceptButton = ok; dialog.CancelButton = cancel;
+            grid.CellDoubleClick += (sender, args) => { if (args.RowIndex >= 0) dialog.DialogResult = DialogResult.OK; };
+            if (dialog.ShowDialog(this) != DialogResult.OK || grid.CurrentRow == null) return 0;
+            var row = grid.CurrentRow.DataBoundItem as DataRowView;
+            return row == null ? 0 : Convert.ToInt32(row["PageID"]);
+        }
+    }
+
+    private static string PersianDigits(string text)
+    {
+        if (text == null) return "";
+        var result = new System.Text.StringBuilder(text.Length);
+        foreach (char ch in text)
+            result.Append(ch >= '0' && ch <= '9' ? (char)('۰' + ch - '0') : ch);
+        return result.ToString();
+    }
+
+    private static void CashPageCellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
+    {
+        var grid = (DataGridView)sender;
+        if (e.Value == null || e.Value == DBNull.Value || e.ColumnIndex < 0) return;
+        string field = grid.Columns[e.ColumnIndex].DataPropertyName;
+        if (field == "PatientAmount" || field == "PayAmount" || field == "RemainAmount")
+        {
+            decimal amount;
+            if (decimal.TryParse(Convert.ToString(e.Value), out amount))
+            {
+                e.Value = PersianDigits(amount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture));
+                e.FormattingApplied = true;
+            }
+        }
+        else if (field == "DepID" || field == "PageCode" || field == "Date")
+        {
+            e.Value = PersianDigits(Convert.ToString(e.Value));
+            e.FormattingApplied = true;
+        }
+    }
+
+    private static void AddCashPageColumn(DataGridView grid, string field, string caption)
+    {
+        grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = field, HeaderText = caption, Name = field });
+    }
 
     private void EncCashNew()
     {
@@ -349,6 +643,15 @@ public partial class UcCashPage : XtraUserControl
 
     private void btnCashSave_Click(object sender, EventArgs e)
     {
+        // جلوگیری از ثبت قبض با شماره پذیرش تایپ‌شده و برگه متعلق به بیمار قبلی.
+        int typedEnc;
+        if (!int.TryParse(txtEncID.Text.Trim(), out typedEnc) || typedEnc != _EncID || _PageID <= 0 ||
+            _dtPage == null || _dtPage.Rows.Count != 1 || Convert.ToInt32(_dtPage.Rows[0]["PageID"]) != _PageID ||
+            Convert.ToInt32(_dtPage.Rows[0]["EncID"]) != _EncID)
+        {
+            XtraMessageBox.Show("ابتدا برگه مربوط به همین پذیرش را انتخاب و بارگذاری کنید.", "کنترل برگه");
+            return;
+        }
         if (!CheckValidation()) return;
 
         var com = new SqlCommand();
@@ -396,7 +699,9 @@ public partial class UcCashPage : XtraUserControl
         //Stimulsoft.Report.StiReport report = _bllReport.RepRptFileLoad(100003);
         //_appStimul.PrintReport(cSet.cnStringA, report, "CashID", CashID.ToString());
         PageLoad(_PageID);
-        grvCashWait_Click(null, null);
+        // در انتخاب دستی برگه، ردیف متمرکز لیست انتظار لزوماً متعلق به این بیمار نیست.
+        if (!_pageChosenByEncSearch) grvCashWait_Click(null, null);
+        CaptureCashInputBaseline();
 
         //_dtCash = _bllPage.CashLoadByCashID(_CashID);
 
@@ -452,6 +757,7 @@ public partial class UcCashPage : XtraUserControl
     {
         if (e.KeyChar == 13 && !string.IsNullOrEmpty(txtPageDepID.Text) && !string.IsNullOrEmpty(txtPageCode.Text))
         {
+            _pageChosenByEncSearch = false;
             _CashID = 0;
             CheckReadOnly();
 
@@ -472,6 +778,7 @@ public partial class UcCashPage : XtraUserControl
 
             _EncCashDataList = bllCash.GetCashDataPage(_EncID, _PageID);
             grdEncCashData.DataSource = _EncCashDataList;
+            CaptureCashInputBaseline();
         }
     }
 
@@ -479,6 +786,7 @@ public partial class UcCashPage : XtraUserControl
     {
         _rowEncSelect = grvCashWait.GetDataRow(grvCashWait.FocusedRowHandle);
         if (_rowEncSelect == null) return;
+        _pageChosenByEncSearch = false;
 
         txtPageDepID.Text = _rowEncSelect["DepID"].ToString();
 
@@ -493,6 +801,7 @@ public partial class UcCashPage : XtraUserControl
 
         _CashID = 0;
         CheckReadOnly();
+        CaptureCashInputBaseline();
     }
 
     private void CashPrint(string cashid)
@@ -602,6 +911,7 @@ public partial class UcCashPage : XtraUserControl
     {
         if (e.KeyChar == 13 && !string.IsNullOrEmpty(txtCashID.Text))
         {
+            _pageChosenByEncSearch = false;
             _CashID = Convert.ToInt32(txtCashID.Text);
             _dtCash = _bllPage.CashLoadByCashID(_CashID);
 
@@ -624,6 +934,7 @@ public partial class UcCashPage : XtraUserControl
             grdEncCashData.DataSource = _EncCashDataList;
 
 
+            CaptureCashInputBaseline();
             //   grvEncCashData.FocusedRowHandle = 3;
         }
     }

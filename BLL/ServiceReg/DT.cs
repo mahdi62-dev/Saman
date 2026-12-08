@@ -44,5 +44,14 @@ public class DT
         dt.Columns["DiscountAmount"].DefaultValue = 0;
         dt.Columns.Add("ResultAmount", typeof(int));
         dt.Columns["ResultAmount"].DefaultValue = 0;
+
+        // یارانه ارزی — ستون‌های جدید
+        dt.Columns.Add("SubsidyAmount", typeof(int));
+        dt.Columns["SubsidyAmount"].DefaultValue = 0;
+        dt.Columns.Add("SubsidyPayStatus", typeof(int));
+        dt.Columns["SubsidyPayStatus"].DefaultValue = 0;
+        dt.Columns.Add("SubsidyApproved", typeof(int));
+        dt.Columns["SubsidyApproved"].DefaultValue = 0;
+        // پایان یارانه ارزی
     }
 }

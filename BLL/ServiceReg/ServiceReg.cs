@@ -6,6 +6,51 @@ namespace Saman.BLL.ServiceReg;
 
 public class ServiceReg
 {
+    // پیش‌نمایش فقط خواندنی؛ محاسبه نهایی هنگام ذخیره در SQL تکرار می‌شود.
+    public int SubsidyPreview(int encID, int pageID, int serviceID, double num)
+    {
+        const string query = @"
+DECLARE @CalcDate nchar(16), @InsID int=0, @priorMin int, @priorMax int,
+        @insMin int, @insMax int, @eligible bit=0;
+SELECT @CalcDate = p.Date FROM dbo.Page p WHERE p.PageID=@PageID AND p.EncID=@EncID;
+IF @CalcDate IS NULL SET @CalcDate=dbo.SCurdatetime();
+SELECT @InsID=ISNULL(Insurance,0) FROM dbo.EncInsurance WHERE EncID=@EncID;
+SELECT @priorMin=MIN(CAST(sr.SubsidyEligibleAtRegistration AS int)),
+       @priorMax=MAX(CAST(sr.SubsidyEligibleAtRegistration AS int)),
+       @insMin=MIN(sr.SubsidyInsuranceAtRegistration), @insMax=MAX(sr.SubsidyInsuranceAtRegistration)
+FROM dbo.ServiceReg sr JOIN dbo.Page p ON p.PageID=sr.PageID
+WHERE p.EncID=@EncID AND sr.SubsidyEligibleAtRegistration IS NOT NULL;
+IF @priorMin<>@priorMax OR @insMin<>@insMax OR
+   (@priorMin IS NOT NULL AND (@insMin IS NULL OR @insMin<>@InsID))
+ THROW 51026, N'سابقه شمول یا بیمه خدمات این پذیرش ناسازگار است؛ بررسی لازم است.', 1;
+IF @priorMin IS NOT NULL SET @eligible=CAST(@priorMin AS bit);
+ELSE IF EXISTS (SELECT 1 FROM dbo.EncInsurance ei INNER JOIN dbo.Insurance ins ON ins.InsuranceID=ei.Insurance
+                WHERE ei.EncID=@EncID AND ei.Insurance>1 AND ins.IsCurrencySubsidyEligible=1)
+ SET @eligible=1;
+SELECT ISNULL(CASE WHEN @eligible=1 AND EXISTS(SELECT 1 FROM dbo.Insurance WHERE InsuranceID=@InsID AND InsuranceID>1)
+ THEN dbo.fntServiceSubsidy(s.ServiceID,s.ServiceCategory,@Num,@CalcDate)
+ ELSE CAST(0 AS bigint) END,0) AS SubsidyAmount
+FROM dbo.Service s WHERE s.ServiceID=@ServiceID";
+        var cmd = new SqlCommand();
+        cmd.Parameters.Add("@EncID", SqlDbType.Int).Value = encID;
+        cmd.Parameters.Add("@PageID", SqlDbType.Int).Value = pageID;
+        cmd.Parameters.Add("@ServiceID", SqlDbType.Int).Value = serviceID;
+        cmd.Parameters.Add("@Num", SqlDbType.Float).Value = num;
+        var table = new Data().GetDataTableByText(cSet.cnStringA, cmd, query);
+        if (table.Rows.Count != 1) throw new System.InvalidOperationException("خدمت برای محاسبه یارانه یافت نشد.");
+        return System.Convert.ToInt32(table.Rows[0]["SubsidyAmount"]);
+    }
+
+    public void SubsidySave(int encID, int pageID, int persID, string changesXml)
+    {
+        var cmd = new SqlCommand();
+        cmd.Parameters.Add("@EncID", SqlDbType.Int).Value = encID;
+        cmd.Parameters.Add("@PageID", SqlDbType.Int).Value = pageID;
+        cmd.Parameters.Add("@PersID", SqlDbType.Int).Value = persID;
+        cmd.Parameters.Add("@Changes", SqlDbType.Xml).Value = changesXml;
+        new Data().ExecuteNonQueryBySP(cSet.cnStringA, cmd, "spSubsidyServiceEditTest");
+    }
+
     public void ServiceRegSave
     (int CRUD, int EncID, int PageID, object StorageID, object StoragePeriodID, object DrID, object SRID,
         object ServiceID,
@@ -53,6 +98,11 @@ ROW_NUMBER() OVER (PARTITION BY PageID ORDER BY SRID) AS RecNO
 ,[DiscountAmount]
 ,[ResultAmount]
 ,IsManualPrice
+,sr.SubsidyCalculatedAmount AS SubsidyAmount
+,sr.SubsidyPayStatus
+,CAST(CASE WHEN ISNULL(sr.SubsidyPayStatus,0)=2 THEN 0
+           WHEN ISNULL(sr.SubsidyPayStatus,0)=3 THEN ISNULL(sr.SubsidyOverrideAmount,0)
+           ELSE ISNULL(sr.SubsidyCalculatedAmount,0) END AS int) AS SubsidyApproved
 
 FROM SamanHIS.[dbo].[vServiceReg] sr
 INNER JOIN vDr dr on Dr.DrID=sr.DrID
@@ -93,6 +143,11 @@ ROW_NUMBER() OVER (PARTITION BY PageID ORDER BY SRID) AS RecNO
 ,[DiscountAmount]
 ,[ResultAmount]
 ,IsManualPrice
+,sr.SubsidyCalculatedAmount AS SubsidyAmount
+,sr.SubsidyPayStatus
+,CAST(CASE WHEN ISNULL(sr.SubsidyPayStatus,0)=2 THEN 0
+           WHEN ISNULL(sr.SubsidyPayStatus,0)=3 THEN ISNULL(sr.SubsidyOverrideAmount,0)
+           ELSE ISNULL(sr.SubsidyCalculatedAmount,0) END AS int) AS SubsidyApproved
 
 FROM SamanHIS.[dbo].[vServiceReg] sr
 INNER JOIN vDr dr on Dr.DrID=sr.DrID
