@@ -178,7 +178,7 @@ ORDER BY OprItem,SMID
 
 
         k = hour;
-        if (min > 30) k += 1;
+        if (min >= 30) k += 1;
 
         if (k > 4) k = 4;
 
