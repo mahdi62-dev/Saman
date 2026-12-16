@@ -444,11 +444,14 @@ public partial class UcCashPage : XtraUserControl
                 selectedPage = SelectCashPage(pages, name, encId);
                 if (selectedPage == 0) return;
             }
-            if (_PageID == selectedPage && _EncID == encId && _dtPage != null && _dtPage.Rows.Count == 1)
-                return; // برگه جاری دوباره بارگذاری و قبض در حال ورود پاک نشود.
+            // اینتر روی همان پذیرش نیز باید برگه را از پایگاه بازخوانی کند.
+            // در صورت وجود ورودی ذخیره‌نشده، قبل از پاک شدن آن تأیید بگیرید.
+            bool samePage = _PageID == selectedPage && _EncID == encId;
             if (_PageID > 0 && HasUnsavedCashInput() &&
-                XtraMessageBox.Show("اطلاعات قبض در این صفحه تغییر کرده ولی ذخیره نشده است. با تغییر برگه، این ورودی‌ها از بین می‌روند؛ قبض‌های ذخیره‌شده تغییری نمی‌کنند. ادامه می‌دهید؟",
-                    "تغییر برگه", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                XtraMessageBox.Show(samePage
+                    ? "اطلاعات قبض تغییر کرده ولی ذخیره نشده است. با بازخوانی، این ورودی‌ها از بین می‌روند؛ قبض‌های ذخیره‌شده تغییری نمی‌کنند. ادامه می‌دهید؟"
+                    : "اطلاعات قبض در این صفحه تغییر کرده ولی ذخیره نشده است. با تغییر برگه، این ورودی‌ها از بین می‌روند؛ قبض‌های ذخیره‌شده تغییری نمی‌کنند. ادامه می‌دهید؟",
+                    samePage ? "بازخوانی برگه" : "تغییر برگه", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                     MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
 
             // پیش از تغییر صفحه، برگه از همان مسیر صندوق مجدداً خوانده و تطبیق داده می‌شود.

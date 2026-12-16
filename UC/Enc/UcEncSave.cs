@@ -705,31 +705,18 @@ public partial class UcEncSave : XtraUserControl
         _PatientID = Convert.ToInt32(dtPatient.Rows[0]["PatientID"]);
     }
 
-    private void EncSave()
+    private bool EncSave()
     {
-        if (!CheckValidation()) return;
+        if (!CheckValidation()) return false;
 
         #region ChangeInsurance
-
-        if (Convert.ToInt32(lueEncInsurance.EditValue) != _InsuranceID && _InsuranceID > 0)
+        bool insuranceChanged = Convert.ToInt32(lueEncInsurance.EditValue) != _InsuranceID && _InsuranceID > 0;
+        if (insuranceChanged)
         {
-            var EncTotalPayAmount = _bllEncSave.EncTotalPayAmount(_EncID);
-            if (EncTotalPayAmount > 0)
-            {
-                var strMessage = _dtEncCur.Rows[0]["FirstName"] + " " + _dtEncCur.Rows[0]["LastName"]
-                                 + "\n"
-                                 + "\n بیمار دارای پراختی می باشد آیا از تغییر بیمه اطمینان دارید ؟";
-                var sui = new SUI();
-                var result = sui.FormShowMessage("کد پذیرش : " + _EncID, strMessage);
-
-                if (result != DialogResult.Yes)
-                {
-                    lueEncInsurance.EditValue = _InsuranceID;
-                    return;
-                }
-            }
-
-            _bllEncSave.EncInsuranceChange(_EncID, Convert.ToInt32(lueEncInsurance.EditValue), GL.UserPersID);
+            var warning = "با تغییر بیمه، خدمات بازحساب و تأییدیه یارانه به حالت اولیه برگردانده می‌شود. پرداخت‌های ثبت‌شده حفظ می‌شوند. ادامه می‌دهید؟";
+            if (XtraMessageBox.Show(warning, "تغییر بیمه", MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return false;
         }
 
         #endregion
@@ -752,11 +739,12 @@ public partial class UcEncSave : XtraUserControl
             false, Convert.ToInt64(txtSDrFixAmount.EditValue), chkIsSDrAcceptAmount.Checked,
             OprReserveDate, _Height, _Weight, txtCompanionFullName.Text.Trim(), txtCompanionTel.Text.Trim(),
             txtCompanionAddress.Text.Trim(), Convert.ToInt32(lueEncInsurance2.EditValue),
-            txtEncInsuranceNumber2.Text, GL.UserPersID);
+            txtEncInsuranceNumber2.Text, GL.UserPersID, insuranceChanged ? _InsuranceID : 0);
 
         _EncID = Convert.ToInt32(_dtEncCur.Rows[0]["EncID"]);
 
         GL.SetEncCurVal(_DepID, _dtEncCur);
+        return true;
     }
 
     private void txtNationalCode_Validating(object sender, CancelEventArgs e)
@@ -825,14 +813,16 @@ public partial class UcEncSave : XtraUserControl
     {
         if (!CheckValidation()) return;
 
+        try
+        {
         if (_EditModePatient) PatientSave();
 
-        if (_EditModeEnc) EncSave();
+        if (_EditModeEnc && !EncSave()) return;
 
         if (!_EditModePatient && !_EditModeEnc)
         {
             PatientSave();
-            EncSave();
+            if (!EncSave()) return;
         }
 
         if (_IsFromSch && _SchID > 0)
@@ -852,6 +842,12 @@ public partial class UcEncSave : XtraUserControl
             _DepID = _DepID
         };
         panUc.Controls.Add(ucEncCur);
+        }
+        catch (Exception ex)
+        {
+            XtraMessageBox.Show("عملیات کامل نشد. وضعیت پذیرش را بررسی کنید و سپس مجدداً تلاش کنید.\n" + ex.Message,
+                "خطای ذخیره", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private void datPatientBirthDate_Leave(object sender, EventArgs e)

@@ -1,4 +1,4 @@
-﻿namespace Saman.UC.Payroll
+namespace Saman.UC.Payroll
 {
     partial class UcSalaryCalc
     {
@@ -55,6 +55,7 @@
             this.barDockControlLeft = new DevExpress.XtraBars.BarDockControl();
             this.barDockControlRight = new DevExpress.XtraBars.BarDockControl();
             this.btnClose = new DevExpress.XtraEditors.SimpleButton();
+            this.btnSalaryItemRule = new DevExpress.XtraEditors.SimpleButton();
             this.tabDrPercase = new DevExpress.XtraTab.XtraTabControl();
             this.tabDrPercaseSummery = new DevExpress.XtraTab.XtraTabPage();
             this.grdPayrollBenefit = new DevExpress.XtraGrid.GridControl();
@@ -155,6 +156,7 @@
             this.panMain.Controls.Add(this.btnPayrollCalc);
             this.panMain.Controls.Add(this.panelControl3);
             this.panMain.Controls.Add(this.dropDownButton2);
+            this.panMain.Controls.Add(this.btnSalaryItemRule);
             this.panMain.Controls.Add(this.btnClose);
             this.panMain.Controls.Add(this.tabDrPercase);
             this.panMain.Controls.Add(this.panelControl1);
@@ -293,6 +295,20 @@
             this.dropDownButton2.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
             this.dropDownButton2.Size = new System.Drawing.Size(55, 33);
             this.dropDownButton2.TabIndex = 688;
+            // 
+            // btnSalaryItemRule
+            // 
+            this.btnSalaryItemRule.ImageOptions.SvgImageSize = new System.Drawing.Size(22, 22);
+            this.btnSalaryItemRule.Location = new System.Drawing.Point(100, 73);
+            this.btnSalaryItemRule.Margin = new System.Windows.Forms.Padding(3, 2, 3, 2);
+            this.btnSalaryItemRule.Name = "btnSalaryItemRule";
+            this.btnSalaryItemRule.PaintStyle = DevExpress.XtraEditors.Controls.PaintStyles.Light;
+            this.btnSalaryItemRule.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
+            this.btnSalaryItemRule.Size = new System.Drawing.Size(95, 33);
+            this.btnSalaryItemRule.TabIndex = 690;
+            this.btnSalaryItemRule.Text = "قواعد";
+            this.btnSalaryItemRule.ToolTip = "قواعد بیمه و مالیات اقلام حقوق";
+            this.btnSalaryItemRule.Click += new System.EventHandler(this.btnSalaryItemRule_Click);
             // 
             // popupMenu1
             // 
@@ -1608,6 +1624,7 @@
         private DevExpress.XtraGrid.Columns.GridColumn gridColumn26;
         private DevExpress.XtraEditors.SimpleButton btnClose;
         private DevExpress.XtraEditors.DropDownButton dropDownButton2;
+        private DevExpress.XtraEditors.SimpleButton btnSalaryItemRule;
         private DevExpress.XtraGrid.Columns.GridColumn gridColumn27;
         private DevExpress.XtraGrid.Columns.GridColumn gridColumn28;
         private DevExpress.XtraGrid.Columns.GridColumn gridColumn29;

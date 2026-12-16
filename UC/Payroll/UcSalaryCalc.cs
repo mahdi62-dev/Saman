@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Data;
 using System.Data.SqlClient;
 using System.Drawing;
@@ -13,6 +13,7 @@ using DevExpress.XtraEditors;
 using DevExpress.XtraGrid.Views.Base;
 using DevExpress.XtraGrid.Views.Grid;
 using Saman.APP.Stimul;
+using Saman.Form.Payroll;
 using Stimulsoft.Report.Dictionary;
 
 namespace Saman.UC.Payroll;
@@ -49,6 +50,18 @@ public partial class UcSalaryCalc : XtraUserControl
 
     private void UcSalaryCalc_Load(object sender, EventArgs e)
     {
+        // آیکون دکمه قواعد بیمه و مالیات (اختیاری؛ اگر فایل نباشد فقط متن می‌ماند)
+        try
+        {
+            var svgPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Icons", "sliders.svg");
+            if (File.Exists(svgPath))
+                btnSalaryItemRule.ImageOptions.SvgImage = DevExpress.Utils.Svg.SvgImage.FromFile(svgPath);
+        }
+        catch
+        {
+            // آیکون اختیاری است
+        }
+
         LoadData();
 
         if (_IsSign == 1)
@@ -106,6 +119,12 @@ public partial class UcSalaryCalc : XtraUserControl
         _bllPayrollSummarySave.CreateSalary(_Year, _Mon, GL.UserPersID);
 
         LoadData();
+    }
+
+    private void btnSalaryItemRule_Click(object sender, EventArgs e)
+    {
+        using var frm = new FrmSalaryItemRule();
+        frm.ShowDialog();
     }
 
 

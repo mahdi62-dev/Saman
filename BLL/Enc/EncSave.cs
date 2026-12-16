@@ -13,7 +13,7 @@ public class EncSave
         string InsuranceNumber, string InsuranceSerial, string InsurancePageNumber, string InsuranceExpireDate,
         bool InsuranceExpireValid, long SDrFixAmount, bool IsSDrAcceptAmmount, string OprReserveDate, int Height,
         int Weight, string CompanionFullName, string CompanionTel, string CompanionAddress, int Insurance2,
-        string InsuranceNumber2, int UserPersID
+        string InsuranceNumber2, int UserPersID, int ExpectedOldInsurance = 0
     )
     {
         var com = new SqlCommand();
@@ -51,8 +51,62 @@ public class EncSave
 
         com.Parameters.AddWithValue("@PersID", UserPersID);
 
-        var dalData = new Data();
-        return dalData.GetDataTableBySP(cSet.cnStringA, com, "spEncSave");
+        if (ExpectedOldInsurance <= 0)
+        {
+            var dalData = new Data();
+            return dalData.GetDataTableBySP(cSet.cnStringA, com, "spEncSave");
+        }
+        // تغییر بیمه و بازحساب هر دو در یک اتصال و یک تراکنش SQL انجام می‌شوند.
+        using (var connection = new SqlConnection(cSet.cnStringA))
+        {
+            connection.Open();
+            using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
+            {
+                try
+                {
+                    using (var check = new SqlCommand(@"SELECT e.EncStatus FROM dbo.Enc e WITH (UPDLOCK,HOLDLOCK)
+                         JOIN dbo.EncInsurance i WITH (UPDLOCK,HOLDLOCK) ON i.EncID=e.EncID
+                         WHERE e.EncID=@EncID AND i.Insurance=@OldInsurance
+                           AND e.EncType=0 AND e.EncStatus<=2 AND e.IsCancel=0", connection, transaction))
+                    {
+                        check.Parameters.AddWithValue("@EncID", EncID);
+                        check.Parameters.AddWithValue("@OldInsurance", ExpectedOldInsurance);
+                        var statuses = new DataTable();
+                        using (var adapter = new SqlDataAdapter(check)) adapter.Fill(statuses);
+                        if (statuses.Rows.Count != 1)
+                            throw new InvalidOperationException("پذیرش باز سرپایی نیست یا بیمه آن تغییر کرده است؛ اطلاعات را بررسی کنید.");
+                        com.Parameters.AddWithValue("@EncStatus", Convert.ToInt32(statuses.Rows[0]["EncStatus"]));
+                    }
+                    com.Connection = connection;
+                    com.Transaction = transaction;
+                    com.CommandType = CommandType.StoredProcedure;
+                    com.CommandText = "dbo.spEncSaveInsuranceTest";
+                    com.CommandTimeout = 600;
+                    var result = new DataTable();
+                    using (var adapter = new SqlDataAdapter(com)) adapter.Fill(result);
+                    if (result.Rows.Count != 1 || Convert.ToInt32(result.Rows[0]["EncID"]) != EncID)
+                        throw new InvalidOperationException("نتیجه ذخیره پذیرش معتبر نیست.");
+                    using (var recalc = new SqlCommand("dbo.spInsuranceChangeRepriceTest", connection, transaction))
+                    {
+                        recalc.CommandType = CommandType.StoredProcedure;
+                        recalc.CommandTimeout = 600;
+                        recalc.Parameters.AddWithValue("@EncID", EncID);
+                        recalc.Parameters.AddWithValue("@InsuranceOld", ExpectedOldInsurance);
+                        recalc.Parameters.AddWithValue("@InsuranceNew", Insurance);
+                        recalc.Parameters.AddWithValue("@PersID", UserPersID);
+                        recalc.ExecuteNonQuery();
+                    }
+                    transaction.Commit();
+                    return result;
+                }
+                catch
+                {
+                    try { transaction.Rollback(); } catch (InvalidOperationException) { }
+                    catch (SqlException) { }
+                    throw;
+                }
+            }
+        }
     }
 
     public DataTable EncInsuranceChange

@@ -1182,7 +1182,6 @@
             // barBtnEncTag
             // 
             this.barBtnEncTag.Caption = "برچسب پرونده";
-            this.barBtnEncTag.Enabled = false;
             this.barBtnEncTag.Id = 0;
             this.barBtnEncTag.ImageOptions.Image = ((System.Drawing.Image)(resources.GetObject("barBtnEncTag.ImageOptions.Image")));
             this.barBtnEncTag.ImageOptions.LargeImage = ((System.Drawing.Image)(resources.GetObject("barBtnEncTag.ImageOptions.LargeImage")));
@@ -1192,6 +1191,7 @@
             // barBtnEncBracelet
             // 
             this.barBtnEncBracelet.Caption = "دستبند بیمار";
+            this.barBtnEncBracelet.Enabled = false;
             this.barBtnEncBracelet.Id = 4;
             this.barBtnEncBracelet.ImageOptions.Image = ((System.Drawing.Image)(resources.GetObject("barBtnEncBracelet.ImageOptions.Image")));
             this.barBtnEncBracelet.ImageOptions.LargeImage = ((System.Drawing.Image)(resources.GetObject("barBtnEncBracelet.ImageOptions.LargeImage")));
@@ -1201,6 +1201,7 @@
             // barBtnEncInfo
             // 
             this.barBtnEncInfo.Caption = "پرونده بیمار";
+            this.barBtnEncInfo.Enabled = false;
             this.barBtnEncInfo.Id = 5;
             this.barBtnEncInfo.ImageOptions.Image = ((System.Drawing.Image)(resources.GetObject("barBtnEncInfo.ImageOptions.Image")));
             this.barBtnEncInfo.ImageOptions.LargeImage = ((System.Drawing.Image)(resources.GetObject("barBtnEncInfo.ImageOptions.LargeImage")));

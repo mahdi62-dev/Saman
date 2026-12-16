@@ -678,6 +678,7 @@
     <Compile Include="BLL\Payroll\DT.cs" />
     <Compile Include="BLL\Payroll\Payroll.cs" />
     <Compile Include="BLL\Payroll\Timex.cs" />
+    <Compile Include="BLL\Payroll\SalaryItemRule.cs" />
     <Compile Include="BLL\Percase\ADrPercase.cs" />
     <Compile Include="BLL\Percase\PersonPercase.cs" />
     <Compile Include="BLL\Percase\Percase.cs" />
@@ -695,7 +696,6 @@
     <Compile Include="BLL\ServiceReg\DT.cs" />
     <Compile Include="BLL\ServiceReg\ServicePrice.cs" />
     <Compile Include="BLL\ServiceReg\ServiceReg.cs" />
-    <Compile Include="BLL\Subsidy\SubsidyReject.cs" />
     <Compile Include="BLL\Storage\DT.cs" />
     <Compile Include="BLL\Storage\InvFromServiceReg.cs" />
     <Compile Include="BLL\Storage\Storage.cs" />
@@ -861,6 +861,12 @@
     </Compile>
     <Compile Include="Form\Payroll\FrmPayroll.designer.cs">
       <DependentUpon>FrmPayroll.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Form\Payroll\FrmSalaryItemRule.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Form\Payroll\FrmSalaryItemRule.designer.cs">
+      <DependentUpon>FrmSalaryItemRule.cs</DependentUpon>
     </Compile>
     <Compile Include="Form\PComment\FrmPComment1.cs">
       <SubType>Form</SubType>
@@ -1936,6 +1942,9 @@
     <Content Include="-APP\date.js" />
     <Content Include="IconSamanNovin.ico" />
     <Content Include="Icon\refresh_64.png" />
+    <Content Include="Icons\sliders.svg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="Icon\refresh_white_24.png" />
     <Content Include="Icon\search.png" />
     <None Include="Resources\PersonSignature.png" />
@@ -2038,7 +2047,7 @@
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <ProjectExtensions>
     <VisualStudio>
-      <UserProperties Reactor_Enabled="0" Reactor_Deploy="1" Reactor_Commands="" Reactor_Project="C:\@HIS\SamanSalamat.nrproj" Reactor_Configuration="Release" Reactor_Output="" />
+      <UserProperties Reactor_Output="" Reactor_Configuration="Release" Reactor_Project="C:\@HIS\SamanSalamat.nrproj" Reactor_Commands="" Reactor_Deploy="1" Reactor_Enabled="0" />
     </VisualStudio>
   </ProjectExtensions>
   <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
