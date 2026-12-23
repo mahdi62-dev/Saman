@@ -62,6 +62,7 @@ public partial class UcSalaryCalc : XtraUserControl
             // آیکون اختیاری است
         }
 
+        AddComparisonButtons();
         LoadData();
 
         if (_IsSign == 1)
@@ -72,6 +73,43 @@ public partial class UcSalaryCalc : XtraUserControl
 
 
         ShortKey();
+    }
+
+    private void AddComparisonButtons()
+    {
+        var salary = new SimpleButton { Name = "btnCompareSalary", ToolTip = "مقایسه پرداختی حقوق دو ماه", Width = 42, Height = 33, Left = 205, Top = 73, ImageOptions = { Image = CreateCompareIcon(false) } };
+        var benefits = new SimpleButton { Name = "btnCompareBenefits", ToolTip = "مقایسه پرداختی مزایای دو ماه", Width = 42, Height = 33, Left = 253, Top = 73, ImageOptions = { Image = CreateCompareIcon(true) } };
+        salary.Click += (s, e) => ShowPayrollComparison(false);
+        benefits.Click += (s, e) => ShowPayrollComparison(true);
+        panMain.Controls.Add(salary);
+        panMain.Controls.Add(benefits);
+        salary.BringToFront();
+        benefits.BringToFront();
+    }
+
+    private static Image CreateCompareIcon(bool benefits)
+    {
+        var image = new Bitmap(24, 24);
+        using (var graphics = Graphics.FromImage(image))
+        using (var pen = new Pen(Color.FromArgb(1, 90, 158), 2))
+        using (var accent = new SolidBrush(benefits ? Color.FromArgb(38, 166, 154) : Color.FromArgb(1, 90, 158)))
+        {
+            graphics.Clear(Color.Transparent);
+            graphics.DrawLine(pen, 3, 20, 22, 20);
+            graphics.FillRectangle(accent, 5, benefits ? 12 : 14, 4, benefits ? 8 : 6);
+            graphics.FillRectangle(accent, 11, benefits ? 8 : 9, 4, benefits ? 12 : 11);
+            graphics.FillRectangle(accent, 17, benefits ? 4 : 5, 4, benefits ? 16 : 15);
+            graphics.DrawLine(pen, 4, 7, 9, 4);
+            graphics.DrawLine(pen, 9, 4, 14, 6);
+            graphics.DrawLine(pen, 14, 6, 21, 2);
+        }
+        return image;
+    }
+
+    private void ShowPayrollComparison(bool benefits)
+    {
+        using (var form = new FrmPayrollCompare(benefits, _Year, _Mon))
+            form.ShowDialog(this);
     }
 
     private void ShortKey()
