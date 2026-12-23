@@ -47,6 +47,7 @@ public partial class UcServiceReg : XtraUserControl
 
     private bool _IsEditRow;
     private bool _IsManualPrice, _IsOIC;
+    private bool _hasSubsidySupport;
 
     private object _PageDate;
     public bool _ReadOnly;
@@ -85,6 +86,7 @@ public partial class UcServiceReg : XtraUserControl
 
     private void UcRegService_Load(object sender, EventArgs e)
     {
+        _hasSubsidySupport = _bllServiceReg.HasSubsidySupport();
         // حالت فقط‌خواندنی‌ای که صفحه فراخواننده تعیین کرده جدا از وضعیت پذیرش است.
         _encNavigationForcedReadOnly = _ReadOnly;
         _dtDep = _bllDep.DepDataLoad(_DepID);
@@ -170,6 +172,8 @@ public partial class UcServiceReg : XtraUserControl
     // یارانه ارزی: ایجاد ستون گرید و دکمه‌ها
     private void InitSubsidyUI()
     {
+        if (!_hasSubsidySupport) return;
+
         // --- ستون یارانه در گرید ---
         var colSubsidy = grvServiceReg.Columns.AddField("SubsidyAmount");
         colSubsidy.Caption = "یارانه محاسبه‌شده";
@@ -240,6 +244,7 @@ public partial class UcServiceReg : XtraUserControl
     // در این مسیر فقط ویرایش یارانه ذخیره می‌شود و ذخیره هم‌زمان خدمات مجاز نیست.
     private bool SaveSubsidyEditsIfAny()
     {
+        if (!_hasSubsidySupport) return false;
         var items = new StringBuilder();
         foreach (DataRow row in _dtServiceReg.Rows)
         {
@@ -532,6 +537,14 @@ public partial class UcServiceReg : XtraUserControl
 
     private bool SetSubsidyPreview(DataRow row)
     {
+        if (!_hasSubsidySupport)
+        {
+            row["SubsidyAmount"] = 0;
+            row["SubsidyApproved"] = 0;
+            row["SubsidyPayStatus"] = 0;
+            return true;
+        }
+
         try
         {
             var amount = _bllServiceReg.SubsidyPreview(_EncID, _PageID,

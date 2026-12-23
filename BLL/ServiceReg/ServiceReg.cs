@@ -6,9 +6,58 @@ namespace Saman.BLL.ServiceReg;
 
 public class ServiceReg
 {
+    public bool HasSubsidySupport()
+    {
+        const string query = @"
+SELECT CASE WHEN
+    (SELECT COUNT(DISTINCT c.name)
+     FROM SamanHIS.sys.columns c
+     JOIN SamanHIS.sys.objects o ON o.object_id=c.object_id
+     JOIN SamanHIS.sys.schemas s ON s.schema_id=o.schema_id
+     WHERE s.name=N'dbo' AND o.name=N'vServiceReg'
+       AND c.name IN (N'SubsidyCalculatedAmount',N'SubsidyPayStatus',N'SubsidyOverrideAmount'))=3
+AND (SELECT COUNT(DISTINCT c.name)
+     FROM SamanHIS.sys.columns c
+     JOIN SamanHIS.sys.objects o ON o.object_id=c.object_id
+     JOIN SamanHIS.sys.schemas s ON s.schema_id=o.schema_id
+     WHERE s.name=N'dbo' AND o.name=N'ServiceReg'
+       AND c.name IN (N'SubsidyCalculatedAmount',N'SubsidyOverrideAmount',N'SubsidyPayStatus',N'SubsidyEligibleAtRegistration',N'SubsidyInsuranceAtRegistration'))=5
+AND EXISTS (SELECT 1 FROM SamanHIS.sys.columns c
+            JOIN SamanHIS.sys.objects o ON o.object_id=c.object_id
+            JOIN SamanHIS.sys.schemas s ON s.schema_id=o.schema_id
+            WHERE s.name=N'dbo' AND o.name=N'Insurance' AND c.name=N'IsCurrencySubsidyEligible')
+AND EXISTS (SELECT 1 FROM SamanHIS.sys.objects o
+            JOIN SamanHIS.sys.schemas s ON s.schema_id=o.schema_id
+            WHERE s.name=N'dbo' AND o.name=N'fntServiceSubsidy' AND o.type=N'FN')
+AND EXISTS (SELECT 1 FROM SamanHIS.sys.objects o
+            JOIN SamanHIS.sys.schemas s ON s.schema_id=o.schema_id
+            WHERE s.name=N'dbo' AND o.name=N'spSubsidyServiceEditTest' AND o.type=N'P')
+THEN 1 ELSE 0 END AS IsSupported";
+        var schema = new Data().GetDataTableByText(cSet.cnStringA, new SqlCommand(), query);
+        return schema.Rows.Count > 0 && System.Convert.ToInt32(schema.Rows[0]["IsSupported"]) == 1;
+    }
+
+    private string GetSubsidySelectFields()
+    {
+        if (HasSubsidySupport())
+            return @",
+sr.SubsidyCalculatedAmount AS SubsidyAmount,
+sr.SubsidyPayStatus,
+CAST(CASE WHEN ISNULL(sr.SubsidyPayStatus,0)=2 THEN 0
+          WHEN ISNULL(sr.SubsidyPayStatus,0)=3 THEN ISNULL(sr.SubsidyOverrideAmount,0)
+          ELSE ISNULL(sr.SubsidyCalculatedAmount,0) END AS int) AS SubsidyApproved";
+
+        return @",
+CAST(NULL AS int) AS SubsidyAmount,
+CAST(0 AS tinyint) AS SubsidyPayStatus,
+CAST(0 AS int) AS SubsidyApproved";
+    }
+
     // پیش‌نمایش فقط خواندنی؛ محاسبه نهایی هنگام ذخیره در SQL تکرار می‌شود.
     public int SubsidyPreview(int encID, int pageID, int serviceID, double num)
     {
+        if (!HasSubsidySupport()) return 0;
+
         const string query = @"
 DECLARE @CalcDate nchar(16), @InsID int=0, @priorMin int, @priorMax int,
         @insMin int, @insMax int, @eligible bit=0;
@@ -43,6 +92,9 @@ FROM dbo.Service s WHERE s.ServiceID=@ServiceID";
 
     public void SubsidySave(int encID, int pageID, int persID, string changesXml)
     {
+        if (!HasSubsidySupport())
+            throw new System.InvalidOperationException("قابلیت یارانه در دیتابیس فعلی فعال نیست.");
+
         var cmd = new SqlCommand();
         cmd.Parameters.Add("@EncID", SqlDbType.Int).Value = encID;
         cmd.Parameters.Add("@PageID", SqlDbType.Int).Value = pageID;
@@ -98,12 +150,7 @@ ROW_NUMBER() OVER (PARTITION BY PageID ORDER BY SRID) AS RecNO
 ,[DiscountAmount]
 ,[ResultAmount]
 ,IsManualPrice
-,sr.SubsidyCalculatedAmount AS SubsidyAmount
-,sr.SubsidyPayStatus
-,CAST(CASE WHEN ISNULL(sr.SubsidyPayStatus,0)=2 THEN 0
-           WHEN ISNULL(sr.SubsidyPayStatus,0)=3 THEN ISNULL(sr.SubsidyOverrideAmount,0)
-           ELSE ISNULL(sr.SubsidyCalculatedAmount,0) END AS int) AS SubsidyApproved
-
+" + GetSubsidySelectFields() + @"
 FROM SamanHIS.[dbo].[vServiceReg] sr
 INNER JOIN vDr dr on Dr.DrID=sr.DrID
 
@@ -143,12 +190,7 @@ ROW_NUMBER() OVER (PARTITION BY PageID ORDER BY SRID) AS RecNO
 ,[DiscountAmount]
 ,[ResultAmount]
 ,IsManualPrice
-,sr.SubsidyCalculatedAmount AS SubsidyAmount
-,sr.SubsidyPayStatus
-,CAST(CASE WHEN ISNULL(sr.SubsidyPayStatus,0)=2 THEN 0
-           WHEN ISNULL(sr.SubsidyPayStatus,0)=3 THEN ISNULL(sr.SubsidyOverrideAmount,0)
-           ELSE ISNULL(sr.SubsidyCalculatedAmount,0) END AS int) AS SubsidyApproved
-
+" + GetSubsidySelectFields() + @"
 FROM SamanHIS.[dbo].[vServiceReg] sr
 INNER JOIN vDr dr on Dr.DrID=sr.DrID
 
